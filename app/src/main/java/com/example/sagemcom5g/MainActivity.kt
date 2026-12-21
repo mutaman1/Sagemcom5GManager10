@@ -261,25 +261,23 @@ fun SignalBox(label: String, value: String) {
 fun BandGrid(bands: List<String>, selected: MutableList<String>) {
     LazyVerticalGrid(
         columns = GridCells.Fixed(3),
-        modifier = Modifier.height((((bands.size + 2) / 3) * 52).dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(((bands.size + 2) / 3 * 48).dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-        userScrollEnabled = false
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         items(bands) { band ->
-            val isSelected = selected.contains(band)
             FilterChip(
-                selected = isSelected,
+                selected = band in selected,
                 onClick = {
-                    if (isSelected) selected.remove(band) else selected.add(band)
+                    if (band in selected) {
+                        selected.remove(band)
+                    } else {
+                        selected.add(band)
+                    }
                 },
-                label = {
-                    Text(
-                        band,
-                        modifier = Modifier.fillMaxWidth(),
-                        textAlign = androidx.compose.ui.text.style.TextAlign.Center
-                    )
-                },
+                label = { Text(band, modifier = Modifier.fillMaxWidth(), textAlign = androidx.compose.ui.text.style.TextAlign.Center) },
                 colors = FilterChipDefaults.filterChipColors(
                     selectedContainerColor = Color(0xFF10B981),
                     selectedLabelColor = Color.Black
@@ -299,8 +297,8 @@ fun WebRouterTab(webView: WebView) {
 
 @Composable
 fun SettingsTab(prefs: RouterPrefs, onIpChanged: (String) -> Unit) {
-    var ip by remember { mutableStateOf(prefs.routerIp) }
-    var user by remember { mutableStateOf(prefs.username) }
+    var routerIp by remember { mutableStateOf(prefs.routerIp) }
+    var username by remember { mutableStateOf(prefs.username) }
     var password by remember { mutableStateOf(prefs.password) }
 
     Column(
@@ -313,15 +311,15 @@ fun SettingsTab(prefs: RouterPrefs, onIpChanged: (String) -> Unit) {
         Text("إعدادات الاتصال", fontSize = 18.sp, fontWeight = FontWeight.Bold)
 
         OutlinedTextField(
-            value = ip,
-            onValueChange = { ip = it },
+            value = routerIp,
+            onValueChange = { routerIp = it },
             label = { Text("عنوان الراوتر") },
             modifier = Modifier.fillMaxWidth(),
             singleLine = true
         )
         OutlinedTextField(
-            value = user,
-            onValueChange = { user = it },
+            value = username,
+            onValueChange = { username = it },
             label = { Text("اسم المستخدم") },
             modifier = Modifier.fillMaxWidth(),
             singleLine = true
@@ -337,20 +335,20 @@ fun SettingsTab(prefs: RouterPrefs, onIpChanged: (String) -> Unit) {
 
         Button(
             onClick = {
-                val normalizedIp = if (ip.startsWith("http://") || ip.startsWith("https://")) {
-                    ip.trimEnd('/')
+                val normalizedIp = if (routerIp.startsWith("http://") || routerIp.startsWith("https://")) {
+                    routerIp.trim().trimEnd('/')
                 } else {
-                    "http://${ip.trimEnd('/')}"
+                    "http://${routerIp.trim().trimEnd('/')}"
                 }
                 prefs.routerIp = normalizedIp
-                prefs.username = user
+                prefs.username = username
                 prefs.password = password
-                ip = normalizedIp
+                routerIp = normalizedIp
                 onIpChanged(normalizedIp)
             },
             modifier = Modifier.fillMaxWidth()
         ) {
-            Text("حفظ والاتصال")
+            Text("حفظ وإعادة الاتصال")
         }
 
         Card(
