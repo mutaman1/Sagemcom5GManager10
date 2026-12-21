@@ -5,6 +5,7 @@ import android.content.Context
 import android.webkit.JavascriptInterface
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import org.json.JSONArray
 import org.json.JSONObject
 
 class RouterPrefs(context: Context) {
@@ -44,6 +45,7 @@ class RouterWebBridge(
             javaScriptEnabled = true
             domStorageEnabled = true
             databaseEnabled = true
+            mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
         }
         webView.addJavascriptInterface(this, "AndroidBridge")
         webView.webViewClient = object : WebViewClient() {
@@ -113,21 +115,60 @@ class RouterWebBridge(
     }
 
     fun lockBands(lteBands: List<String>, nr5gBands: List<String>) {
-        val lteStr = lteBands.joinToString(",")
-        val nrStr = nr5gBands.joinToString(",")
+        val lteJson = JSONArray(lteBands).toString()
+        val nrJson = JSONArray(nr5gBands).toString()
 
         val js = """
             (function() {
                 if (typeof $ !== 'undefined' && $.xmo) {
-                    var paths = {};
-                    if ('$lteStr' !== '') {
-                        paths["Device/Cellular/Interfaces/Interface[1]/X_SAGEMCOM_LTEBandLock"] = '$lteStr';
-                    }
-                    if ('$nrStr' !== '') {
-                        paths["Device/Cellular/Interfaces/Interface[1]/X_SAGEMCOM_NR5GBandLock"] = '$nrStr';
-                    }
-                    $.xmo.setValuesTree(paths, function() {
-                        AndroidBridge.notifyStatus("تم تطبيق ودمج الترددات: " + '$lteStr' + " " + '$nrStr');
+                    var lte = $lteJson;
+                    var nr = $nrJson;
+                    var lteValue = lte.join(",");
+                    var nrValue = nr.join(",");
+                    $.xmo.getValuesTree("Device/Cellular", function(data) {
+                        var paths = {};
+                        var lteKey = null;
+                        var nrKey = null;
+                        var scan = function(value, path) {
+                            if (!value || typeof value !== "object") return;
+                            Object.keys(value).forEach(function(key) {
+                                var child = value[key];
+                                var lower = key.toLowerCase();
+                                var fullPath = path ? path + "/" + key : key;
+                                if (lower.indexOf("lte") >= 0 && lower.indexOf("band") >= 0 &&
+                                    (lower.indexOf("lock") >= 0 || lower.indexOf("select") >= 0)) {
+                                    lteKey = lteKey || fullPath;
+                                }
+                                if ((lower.indexOf("nr") >= 0 || lower.indexOf("5g") >= 0) &&
+                                    lower.indexOf("band") >= 0 &&
+                                    (lower.indexOf("lock") >= 0 || lower.indexOf("select") >= 0)) {
+                                    nrKey = nrKey || fullPath;
+                                }
+                                scan(child, fullPath);
+                            });
+                        };
+                        scan(data, "");
+                        if (lteKey) paths[lteKey] = lteValue;
+                        if (nrKey) paths[nrKey] = nrValue;
+                        if (!lteKey && !nrKey) {
+                            var candidates = [
+                                "Device/Cellular/Interfaces/Interface[1]/X_SAGEMCOM_LTEBandLock",
+                                "Device/Cellular/Interfaces/Interface[1]/X_SAGEMCOM_NR5GBandLock"
+                            ];
+                            if (lte.length) paths[candidates[0]] = lteValue;
+                            if (nr.length) paths[candidates[1]] = nrValue;
+                        }
+                        if (Object.keys(paths).length === 0) {
+                            AndroidBridge.notifyStatus("لم يتم العثور على مسارات تثبيت الترددات لهذا الإصدار");
+                            return;
+                        }
+                        $.xmo.setValuesTree(paths, function() {
+                            if (lte.length === 0 && nr.length === 0) {
+                                AndroidBridge.notifyStatus("تمت إعادة الترددات إلى الوضع التلقائي");
+                            } else {
+                                AndroidBridge.notifyStatus("تم إرسال قفل الترددات إلى الراوتر");
+                            }
+                        });
                     });
                 } else {
                     AndroidBridge.notifyStatus("تأكد من تسجيل الدخول أولاً");

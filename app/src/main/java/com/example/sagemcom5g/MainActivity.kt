@@ -136,6 +136,7 @@ fun SagemcomApp() {
                     onAutoLogin = { bridge.login(prefs.username, prefs.password) },
                     onRefresh = { bridge.refreshSignal() },
                     onApplyBands = { lte, nr -> bridge.lockBands(lte, nr) },
+                    onResetBands = { bridge.lockBands(emptyList(), emptyList()) },
                     onInspectPaths = { bridge.dumpCellularTree() }
                 )
                 1 -> WebRouterTab(webView)
@@ -166,6 +167,7 @@ fun DashboardTab(
     onAutoLogin: () -> Unit,
     onRefresh: () -> Unit,
     onApplyBands: (List<String>, List<String>) -> Unit,
+    onResetBands: () -> Unit,
     onInspectPaths: () -> Unit
 ) {
     val lteList = listOf("B1", "B3", "B7", "B8", "B20", "B28", "B38", "B40", "B41")
@@ -226,6 +228,13 @@ fun DashboardTab(
             colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF10B981))
         ) {
             Text("تطبيق ودمج الترددات المختارة", color = Color.Black, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+        }
+
+        OutlinedButton(
+            onClick = onResetBands,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text("إعادة الترددات إلى الوضع التلقائي")
         }
 
         TextButton(onClick = onInspectPaths, modifier = Modifier.align(Alignment.CenterHorizontally)) {
@@ -299,7 +308,7 @@ fun SettingsTab(prefs: RouterPrefs, onIpChanged: (String) -> Unit) {
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Text("إعدادات الاتصال", fontWeight = FontWeight.Bold, fontSize = 18.sp)
+        Text("إعدادات الاتصال", fontSize = 18.sp, fontWeight = FontWeight.Bold)
 
         OutlinedTextField(
             value = routerIp,
@@ -326,14 +335,31 @@ fun SettingsTab(prefs: RouterPrefs, onIpChanged: (String) -> Unit) {
 
         Button(
             onClick = {
-                prefs.routerIp = routerIp.trim()
+                val normalizedIp = if (routerIp.startsWith("http://") || routerIp.startsWith("https://")) {
+                    routerIp.trim().trimEnd('/')
+                } else {
+                    "http://${routerIp.trim().trimEnd('/')}"
+                }
+                prefs.routerIp = normalizedIp
                 prefs.username = username
                 prefs.password = password
-                onIpChanged(prefs.routerIp)
+                routerIp = normalizedIp
+                onIpChanged(normalizedIp)
             },
             modifier = Modifier.fillMaxWidth()
         ) {
             Text("حفظ وإعادة الاتصال")
+        }
+
+        Card(
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text(
+                "يدعم التطبيق قراءة قيم الإشارة وفتح واجهة الراوتر من داخل التطبيق. يمكن تثبيت الترددات فقط إذا وفرت نسخة واجهة الراوتر مسارات تعديل معروفة وصلاحيات حساب المسؤول.",
+                modifier = Modifier.padding(16.dp),
+                color = Color(0xFFCBD5E1)
+            )
         }
     }
 }
