@@ -5,6 +5,7 @@ import android.content.Context
 import android.webkit.JavascriptInterface
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import org.json.JSONObject
 
 class RouterPrefs(context: Context) {
     private val prefs = context.getSharedPreferences("sagemcom_prefs", Context.MODE_PRIVATE)
@@ -55,15 +56,17 @@ class RouterWebBridge(
     }
 
     fun login(user: String, pass: String) {
+        val jsUser = JSONObject.quote(user)
+        val jsPass = JSONObject.quote(pass)
         val js = """
             (function() {
                 var u = document.querySelector('input[type="text"], input[name*="user"], #login-user');
                 var p = document.querySelector('input[type="password"], #login-pass');
                 var btn = document.querySelector('button[type="submit"], #login-btn, .btn-login, input[type="submit"]');
                 if (u && p) {
-                    u.value = '$user';
+                    u.value = $jsUser;
                     u.dispatchEvent(new Event('input', { bubbles: true }));
-                    p.value = '$pass';
+                    p.value = $jsPass;
                     p.dispatchEvent(new Event('input', { bubbles: true }));
                     if (btn) {
                         btn.click();
@@ -151,16 +154,22 @@ class RouterWebBridge(
 
     @JavascriptInterface
     fun updateSignal(rsrp: String, sinr: String, rsrq: String, bands: String, mode: String) {
-        onSignalUpdated(SignalStats(rsrp, sinr, rsrq, bands, mode))
+        webView.post {
+            onSignalUpdated(SignalStats(rsrp, sinr, rsrq, bands, mode))
+        }
     }
 
     @JavascriptInterface
     fun notifyStatus(msg: String) {
-        onStatusMessage(msg)
+        webView.post {
+            onStatusMessage(msg)
+        }
     }
 
     @JavascriptInterface
     fun receiveDebug(log: String) {
-        onDebugLog(log)
+        webView.post {
+            onDebugLog(log)
+        }
     }
 }

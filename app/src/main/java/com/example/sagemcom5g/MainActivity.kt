@@ -249,3 +249,91 @@ fun SignalBox(label: String, value: String) {
 }
 
 @Composable
+fun BandGrid(bands: List<String>, selected: MutableList<String>) {
+    LazyVerticalGrid(
+        columns = GridCells.Fixed(3),
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(((bands.size + 2) / 3 * 48).dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        items(bands) { band ->
+            FilterChip(
+                selected = band in selected,
+                onClick = {
+                    if (band in selected) {
+                        selected.remove(band)
+                    } else {
+                        selected.add(band)
+                    }
+                },
+                label = { Text(band, modifier = Modifier.fillMaxWidth(), textAlign = androidx.compose.ui.text.style.TextAlign.Center) },
+                colors = FilterChipDefaults.filterChipColors(
+                    selectedContainerColor = Color(0xFF10B981),
+                    selectedLabelColor = Color.Black
+                )
+            )
+        }
+    }
+}
+
+@Composable
+fun WebRouterTab(webView: WebView) {
+    AndroidView(
+        factory = { webView },
+        modifier = Modifier.fillMaxSize()
+    )
+}
+
+@Composable
+fun SettingsTab(prefs: RouterPrefs, onIpChanged: (String) -> Unit) {
+    var routerIp by remember { mutableStateOf(prefs.routerIp) }
+    var username by remember { mutableStateOf(prefs.username) }
+    var password by remember { mutableStateOf(prefs.password) }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Text("إعدادات الاتصال", fontWeight = FontWeight.Bold, fontSize = 18.sp)
+
+        OutlinedTextField(
+            value = routerIp,
+            onValueChange = { routerIp = it },
+            label = { Text("عنوان الراوتر") },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true
+        )
+        OutlinedTextField(
+            value = username,
+            onValueChange = { username = it },
+            label = { Text("اسم المستخدم") },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true
+        )
+        OutlinedTextField(
+            value = password,
+            onValueChange = { password = it },
+            label = { Text("كلمة المرور") },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
+            visualTransformation = PasswordVisualTransformation()
+        )
+
+        Button(
+            onClick = {
+                prefs.routerIp = routerIp.trim()
+                prefs.username = username
+                prefs.password = password
+                onIpChanged(prefs.routerIp)
+            },
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text("حفظ وإعادة الاتصال")
+        }
+    }
+}
