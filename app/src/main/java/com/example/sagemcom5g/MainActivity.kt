@@ -136,6 +136,7 @@ fun SagemcomApp() {
                     onAutoLogin = { bridge.login(prefs.username, prefs.password) },
                     onRefresh = { bridge.refreshSignal() },
                     onApplyBands = { lte, nr -> bridge.lockBands(lte, nr) },
+                    onResetBands = { bridge.lockBands(emptyList(), emptyList()) },
                     onInspectPaths = { bridge.dumpCellularTree() }
                 )
                 1 -> WebRouterTab(webView)
@@ -166,6 +167,7 @@ fun DashboardTab(
     onAutoLogin: () -> Unit,
     onRefresh: () -> Unit,
     onApplyBands: (List<String>, List<String>) -> Unit,
+    onResetBands: () -> Unit,
     onInspectPaths: () -> Unit
 ) {
     val lteList = listOf("B1", "B3", "B7", "B8", "B20", "B28", "B38", "B40", "B41")
@@ -228,6 +230,13 @@ fun DashboardTab(
             Text("تطبيق ودمج الترددات المختارة", color = Color.Black, fontWeight = FontWeight.Bold, fontSize = 16.sp)
         }
 
+        OutlinedButton(
+            onClick = onResetBands,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text("إعادة الترددات إلى الوضع التلقائي")
+        }
+
         TextButton(onClick = onInspectPaths, modifier = Modifier.align(Alignment.CenterHorizontally)) {
             Text("فحص مسارات XPath الخاصة بنسخة الراوتر", color = Color(0xFF94A3B8), fontSize = 12.sp)
         }
@@ -249,3 +258,110 @@ fun SignalBox(label: String, value: String) {
 }
 
 @Composable
+fun BandGrid(bands: List<String>, selected: MutableList<String>) {
+    LazyVerticalGrid(
+        columns = GridCells.Fixed(3),
+        modifier = Modifier.height((((bands.size + 2) / 3) * 52).dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        userScrollEnabled = false
+    ) {
+        items(bands) { band ->
+            val isSelected = selected.contains(band)
+            FilterChip(
+                selected = isSelected,
+                onClick = {
+                    if (isSelected) selected.remove(band) else selected.add(band)
+                },
+                label = {
+                    Text(
+                        band,
+                        modifier = Modifier.fillMaxWidth(),
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                    )
+                },
+                colors = FilterChipDefaults.filterChipColors(
+                    selectedContainerColor = Color(0xFF10B981),
+                    selectedLabelColor = Color.Black
+                )
+            )
+        }
+    }
+}
+
+@Composable
+fun WebRouterTab(webView: WebView) {
+    AndroidView(
+        factory = { webView },
+        modifier = Modifier.fillMaxSize()
+    )
+}
+
+@Composable
+fun SettingsTab(prefs: RouterPrefs, onIpChanged: (String) -> Unit) {
+    var ip by remember { mutableStateOf(prefs.routerIp) }
+    var user by remember { mutableStateOf(prefs.username) }
+    var password by remember { mutableStateOf(prefs.password) }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Text("إعدادات الاتصال", fontSize = 18.sp, fontWeight = FontWeight.Bold)
+
+        OutlinedTextField(
+            value = ip,
+            onValueChange = { ip = it },
+            label = { Text("عنوان الراوتر") },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true
+        )
+        OutlinedTextField(
+            value = user,
+            onValueChange = { user = it },
+            label = { Text("اسم المستخدم") },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true
+        )
+        OutlinedTextField(
+            value = password,
+            onValueChange = { password = it },
+            label = { Text("كلمة المرور") },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
+            visualTransformation = PasswordVisualTransformation()
+        )
+
+        Button(
+            onClick = {
+                val normalizedIp = if (ip.startsWith("http://") || ip.startsWith("https://")) {
+                    ip.trimEnd('/')
+                } else {
+                    "http://${ip.trimEnd('/')}"
+                }
+                prefs.routerIp = normalizedIp
+                prefs.username = user
+                prefs.password = password
+                ip = normalizedIp
+                onIpChanged(normalizedIp)
+            },
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text("حفظ والاتصال")
+        }
+
+        Card(
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text(
+                "يدعم التطبيق قراءة قيم الإشارة وفتح واجهة الراوتر من داخل التطبيق. يمكن تثبيت الترددات فقط إذا وفرت نسخة واجهة الراوتر مسارات تعديل معروفة وصلاحيات حساب المسؤول.",
+                modifier = Modifier.padding(16.dp),
+                color = Color(0xFFCBD5E1)
+            )
+        }
+    }
+}
